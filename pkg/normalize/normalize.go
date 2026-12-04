@@ -4,19 +4,25 @@ package normalize
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/iancoleman/orderedmap"
 )
 
-const dummyArrayWrapperKey = "x"
+const (
+	dummyArrayWrapperKey = "x"
+	enumKey              = "enum"
+)
 
 // Normalize takes JSON and returns normalized JSON.
 //
 // Normalization includes:
 //   - Sorting keys according to the configured importance.
+//   - Sorting enum values deterministically (alphabetically for strings).
 //   - Consistent indentation.
 func Normalize(jsonBytes []byte) ([]byte, error) {
 	data, err := loadWithOrderedMaps(jsonBytes)
@@ -129,12 +135,71 @@ func deepSort(
 			v, _ := o.Get(k)
 
 			deepSort(v, lessFunc)
+			if k == enumKey {
+				if arr, ok := v.([]interface{}); ok {
+					sortEnumValues(arr)
+				}
+			}
 		}
 	}
 	if data, ok := data.([]interface{}); ok {
 		for _, v := range data {
 			deepSort(v, lessFunc)
 		}
+	}
+}
+
+func sortEnumValues(values []interface{}) {
+	slices.SortFunc(values, compareEnumValues)
+}
+
+func enumValueRank(v interface{}) int {
+	switch v.(type) {
+	case nil:
+		return 0
+	case bool:
+		return 1
+	case float64:
+		return 2
+	case string:
+		return 3
+	case []interface{}:
+		return 4
+	case orderedmap.OrderedMap:
+		return 5
+	default:
+		return 6
+	}
+}
+
+func compareEnumValues(a, b interface{}) int {
+	if rankCmp := cmp.Compare(enumValueRank(a), enumValueRank(b)); rankCmp != 0 {
+		return rankCmp
+	}
+
+	switch av := a.(type) {
+	case nil:
+		return 0
+	case bool:
+		bv := b.(bool)
+		if av == bv {
+			return 0
+		}
+		if !av && bv {
+			return -1
+		}
+		return 1
+	case float64:
+		return cmp.Compare(av, b.(float64))
+	case string:
+		return cmp.Compare(av, b.(string))
+	default:
+		ab, errA := marshalWithoutEscape(a)
+		bb, errB := marshalWithoutEscape(b)
+		if errA != nil || errB != nil {
+			return cmp.Compare(fmt.Sprint(a), fmt.Sprint(b))
+		}
+		return bytes.Compare(ab, bb)
 	}
 }
 

@@ -1,0 +1,22 @@
+{
+    "type": "object",
+    "properties": {
+        "color": {
+            "type": "string",
+            "enum": [
+                "blue",
+                "green",
+                "red"
+            ]
+        },
+        "level": {
+            "type": "string",
+            "enum": [
+                "debug",
+                "error",
+                "info",
+                "warn"
+            ]
+        }
+    }
+}
