@@ -80,6 +80,12 @@ func TestNormalize(t *testing.T) {
 			goldenPath: "8.golden",
 			wantErr:    false,
 		},
+		{
+			name:       "Ninth, sort enum values alphabetically",
+			inputPath:  "9.json",
+			goldenPath: "9.golden",
+			wantErr:    false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -177,4 +183,112 @@ func TestCheckIsNormalized(t *testing.T) {
 		})
 	}
 
+}
+
+func TestNormalizeEnumSorting(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "strings sorted alphabetically including prefix and space",
+			input: `{"enum":["b","a b","a","c"]}`,
+			want: `{
+    "enum": [
+        "a",
+        "a b",
+        "b",
+        "c"
+    ]
+}
+`,
+		},
+		{
+			name:  "numeric values sorted numerically",
+			input: `{"enum":[10,2,1,-5,2.5]}`,
+			want: `{
+    "enum": [
+        -5,
+        1,
+        2,
+        2.5,
+        10
+    ]
+}
+`,
+		},
+		{
+			name:  "mixed types sorted deterministically with nested map keys sorted",
+			input: `{"enum":["b",2,null,true,false,{"z":1,"a":2},{"a":1},[2,1],"a"]}`,
+			want: `{
+    "enum": [
+        null,
+        false,
+        true,
+        2,
+        "a",
+        "b",
+        [
+            2,
+            1
+        ],
+        {
+            "a": 1
+        },
+        {
+            "a": 2,
+            "z": 1
+        }
+    ]
+}
+`,
+		},
+		{
+			name:  "property named enum with object value is preserved",
+			input: `{"type":"object","properties":{"enum":{"type":"string","description":"field literally named enum"}}}`,
+			want: `{
+    "type": "object",
+    "properties": {
+        "enum": {
+            "type": "string",
+            "description": "field literally named enum"
+        }
+    }
+}
+`,
+		},
+		{
+			name:  "non-enum arrays keep original order",
+			input: `{"examples":["z","a","m"]}`,
+			want: `{
+    "examples": [
+        "z",
+        "a",
+        "m"
+    ]
+}
+`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Normalize([]byte(tt.input))
+			if err != nil {
+				t.Fatalf("Normalize() unexpected error = %v", err)
+			}
+			if string(got) != tt.want {
+				t.Errorf("Normalize() mismatch (-got +want):\n%s", cmp.Diff(string(got), tt.want))
+			}
+
+			ok, err := Verify(got)
+			if err != nil {
+				t.Fatalf("Verify() unexpected error = %v", err)
+			}
+			if !ok {
+				t.Errorf("Verify() = false for normalized output:\n%s", string(got))
+			}
+		})
+	}
 }
