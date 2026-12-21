@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI: `update_action.yaml` runs only for a successful, push-triggered "Create Release PR" run in this repository, and its token is limited to `contents: write` and `pull-requests: read`. A fork pull request could add a workflow with the same name and trigger it (giantswarm/giantswarm#39472).
 
+### Fixed
+
+- Remote `$ref` schemas are fetched with a 30 second timeout, so a server that does not answer cannot hang a lint run. This also clears the gosec G107 finding that blocks the architect v10.21.0 update.
+
 ## [2.6.3] - 2026-08-04
 
 ### Changed
