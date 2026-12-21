@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -45,13 +46,18 @@ func Compile(path string) (*ExtendedSchema, error) {
 // loadable out of the box; the httploader package that used to cover the rest is
 // gone as of jsonschema v6.
 //
-// ponytail: plain http.Get, no timeout or caching -- one fetch per remote '$ref'
-// during a single lint run. Give it a client with a timeout if a hanging server
-// ever becomes a problem.
+// No caching: one fetch per remote '$ref' during a single lint run. The URL
+// comes from the schema itself, so it is variable by design.
 type httpLoader struct{}
 
+var httpClient = &http.Client{Timeout: 30 * time.Second}
+
 func (httpLoader) Load(url string) (any, error) {
-	resp, err := http.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
